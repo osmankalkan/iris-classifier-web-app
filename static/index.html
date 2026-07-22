@@ -1,0 +1,503 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Iris Classifier</title>
+  <meta name="description" content="PyTorch sinir ağı ile Iris çiçeği türünü sınıflandırın." />
+
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:       #f5f5f7;
+      --white:    #ffffff;
+      --text:     #1d1d1f;
+      --muted:    #6e6e73;
+      --border:   #d2d2d7;
+      --accent:   #0071e3;
+      --accent-h: #0077ed;
+      --green:    #34c759;
+      --blue:     #007aff;
+      --pink:     #ff375f;
+      --radius:   18px;
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display",
+                   "SF Pro Text", "Helvetica Neue", Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    /* ─── Nav ─────────────────────────────── */
+    nav {
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      background: rgba(255,255,255,.72);
+      backdrop-filter: saturate(180%) blur(20px);
+      -webkit-backdrop-filter: saturate(180%) blur(20px);
+      border-bottom: 1px solid rgba(0,0,0,.08);
+      height: 48px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    nav span {
+      font-size: .82rem;
+      color: var(--muted);
+      letter-spacing: .01em;
+    }
+    nav strong { color: var(--text); font-weight: 500; }
+
+    /* ─── Hero ────────────────────────────── */
+    .hero {
+      text-align: center;
+      padding: 80px 1rem 60px;
+    }
+    .hero .eyebrow {
+      font-size: .9rem;
+      font-weight: 600;
+      color: var(--accent);
+      letter-spacing: .01em;
+      margin-bottom: .6rem;
+    }
+    .hero h1 {
+      font-size: clamp(2.6rem, 6vw, 4rem);
+      font-weight: 700;
+      letter-spacing: -.03em;
+      line-height: 1.05;
+      color: var(--text);
+      margin-bottom: 1rem;
+    }
+    .hero p {
+      font-size: 1.1rem;
+      color: var(--muted);
+      max-width: 480px;
+      margin: 0 auto;
+      line-height: 1.6;
+      font-weight: 400;
+    }
+
+    /* ─── Main container ──────────────────── */
+    .container {
+      max-width: 600px;
+      margin: 0 auto;
+      padding: 0 1rem 6rem;
+    }
+
+    /* ─── Card ────────────────────────────── */
+    .card {
+      background: var(--white);
+      border-radius: var(--radius);
+      padding: 2.4rem;
+      box-shadow: 0 2px 20px rgba(0,0,0,.06), 0 1px 4px rgba(0,0,0,.04);
+      margin-bottom: 1.2rem;
+    }
+
+    .card-title {
+      font-size: .72rem;
+      font-weight: 600;
+      letter-spacing: .06em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: 1.8rem;
+    }
+
+    /* ─── Sliders ─────────────────────────── */
+    .fields { display: flex; flex-direction: column; gap: 0; }
+
+    .field {
+      padding: 1.1rem 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .field:last-child { border-bottom: none; }
+
+    .field-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: .75rem;
+    }
+    .field-row label {
+      font-size: .95rem;
+      font-weight: 400;
+      color: var(--text);
+    }
+    .field-row .val {
+      font-size: .95rem;
+      font-weight: 500;
+      font-variant-numeric: tabular-nums;
+      color: var(--accent);
+    }
+
+    input[type="range"] {
+      -webkit-appearance: none;
+      width: 100%;
+      height: 4px;
+      border-radius: 99px;
+      background: var(--border);
+      outline: none;
+      cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 22px; height: 22px;
+      border-radius: 50%;
+      background: var(--white);
+      border: none;
+      box-shadow: 0 2px 8px rgba(0,0,0,.22), 0 0 0 .5px rgba(0,0,0,.08);
+      cursor: pointer;
+      transition: transform .15s, box-shadow .15s;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.1);
+      box-shadow: 0 4px 14px rgba(0,0,0,.28), 0 0 0 .5px rgba(0,0,0,.08);
+    }
+    input[type="range"]::-webkit-slider-thumb:active {
+      transform: scale(.95);
+    }
+
+    /* ─── Button ──────────────────────────── */
+    .btn {
+      width: 100%;
+      padding: 1rem;
+      border: none;
+      border-radius: 980px;
+      font-family: inherit;
+      font-size: 1rem;
+      font-weight: 500;
+      letter-spacing: -.01em;
+      color: #fff;
+      background: var(--accent);
+      cursor: pointer;
+      transition: background .15s, transform .12s, box-shadow .15s;
+      box-shadow: 0 4px 14px rgba(0,113,227,.35);
+    }
+    .btn:hover   { background: var(--accent-h); box-shadow: 0 6px 20px rgba(0,113,227,.45); }
+    .btn:active  { transform: scale(.98); }
+    .btn:disabled { opacity: .45; cursor: not-allowed; transform: none; }
+
+    .btn .spinner {
+      display: inline-block;
+      width: 14px; height: 14px;
+      border: 2px solid rgba(255,255,255,.35);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin .7s linear infinite;
+      vertical-align: middle;
+      margin-right: .4rem;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ─── Result card ─────────────────────── */
+    #result-panel {
+      opacity: 0;
+      transform: translateY(12px) scale(.99);
+      transition: opacity .4s ease, transform .4s ease;
+      pointer-events: none;
+    }
+    #result-panel.visible {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+      pointer-events: auto;
+    }
+
+    .result-hero {
+      text-align: center;
+      padding: .4rem 0 1.8rem;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 1.8rem;
+    }
+
+    .result-label {
+      font-size: .72rem;
+      font-weight: 600;
+      letter-spacing: .06em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin-bottom: .6rem;
+    }
+
+    #result-name {
+      font-size: 2rem;
+      font-weight: 700;
+      letter-spacing: -.025em;
+      line-height: 1.1;
+      margin-bottom: .3rem;
+    }
+
+    .result-conf-row {
+      font-size: .9rem;
+      color: var(--muted);
+    }
+    #result-conf {
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    /* ─── Prob bars ───────────────────────── */
+    .prob-list { display: flex; flex-direction: column; gap: 0; }
+
+    .prob-row {
+      padding: .95rem 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .prob-row:last-child { border-bottom: none; }
+
+    .prob-row-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: .55rem;
+    }
+    .prob-name { font-size: .92rem; color: var(--text); font-weight: 400; }
+    .prob-pct  { font-size: .92rem; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+    .bar-track {
+      height: 4px;
+      background: var(--border);
+      border-radius: 99px;
+      overflow: hidden;
+    }
+    .bar-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: 99px;
+      transition: width .65s cubic-bezier(.4,0,.2,1);
+    }
+    .bar-fill.green { background: var(--green); }
+    .bar-fill.blue  { background: var(--blue);  }
+    .bar-fill.pink  { background: var(--pink);  }
+
+    /* ─── Error ───────────────────────────── */
+    #error-msg {
+      display: none;
+      font-size: .85rem;
+      color: var(--pink);
+      margin-top: 1rem;
+      text-align: center;
+    }
+
+    /* ─── Footer ──────────────────────────── */
+    footer {
+      background: #1d1d1f;
+      color: #6e6e73;
+      padding: 2.5rem 1rem;
+      text-align: center;
+      font-size: .76rem;
+      line-height: 1.8;
+    }
+    footer a {
+      color: #6e6e73;
+      text-decoration: none;
+    }
+    footer a:hover { color: #f5f5f7; }
+    footer .footer-links {
+      display: flex;
+      justify-content: center;
+      gap: 1.5rem;
+      margin-bottom: .8rem;
+      flex-wrap: wrap;
+    }
+    footer .footer-divider {
+      border: none;
+      border-top: 1px solid #424245;
+      max-width: 600px;
+      margin: 1.2rem auto;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Nav -->
+  <nav>
+    <span><strong>Iris Classifier</strong>&nbsp;&nbsp;PyTorch Neural Network</span>
+  </nav>
+
+  <!-- Hero -->
+  <div class="hero">
+    <p class="eyebrow">Machine Learning</p>
+    <h1>Iris Classifier.</h1>
+    <p>Çanak ve taç yaprak ölçülerini girerek yapay sinir ağının çiçek türünü tahmin etmesini görün.</p>
+  </div>
+
+  <!-- Container -->
+  <div class="container">
+
+    <!-- Input card -->
+    <div class="card">
+      <p class="card-title">Çiçek Ölçüleri</p>
+
+      <div class="fields">
+        <div class="field">
+          <div class="field-row">
+            <label for="sepal_length">Çanak Yaprak Uzunluğu</label>
+            <span class="val" id="sl-val">5.8 cm</span>
+          </div>
+          <input type="range" id="sepal_length" min="4.0" max="8.0" step="0.1" value="5.8"
+                 oninput="updateVal('sl-val', this.value)" />
+        </div>
+
+        <div class="field">
+          <div class="field-row">
+            <label for="sepal_width">Çanak Yaprak Genişliği</label>
+            <span class="val" id="sw-val">3.0 cm</span>
+          </div>
+          <input type="range" id="sepal_width" min="1.5" max="5.0" step="0.1" value="3.0"
+                 oninput="updateVal('sw-val', this.value)" />
+        </div>
+
+        <div class="field">
+          <div class="field-row">
+            <label for="petal_length">Taç Yaprak Uzunluğu</label>
+            <span class="val" id="pl-val">3.8 cm</span>
+          </div>
+          <input type="range" id="petal_length" min="0.5" max="7.5" step="0.1" value="3.8"
+                 oninput="updateVal('pl-val', this.value)" />
+        </div>
+
+        <div class="field">
+          <div class="field-row">
+            <label for="petal_width">Taç Yaprak Genişliği</label>
+            <span class="val" id="pw-val">1.2 cm</span>
+          </div>
+          <input type="range" id="petal_width" min="0.0" max="3.0" step="0.1" value="1.2"
+                 oninput="updateVal('pw-val', this.value)" />
+        </div>
+      </div>
+
+      <br />
+      <button class="btn" id="predict-btn" onclick="predict()">Tahmin Et</button>
+      <div id="error-msg"></div>
+    </div>
+
+    <!-- Result card -->
+    <div class="card" id="result-panel">
+
+      <div class="result-hero">
+        <p class="result-label">Tahmin Sonucu</p>
+        <div id="result-name">—</div>
+        <p class="result-conf-row">Güven skoru: <span id="result-conf">—</span></p>
+      </div>
+
+      <p class="card-title">Olasılık Dağılımı</p>
+
+      <div class="prob-list">
+        <div class="prob-row">
+          <div class="prob-row-header">
+            <span class="prob-name">Iris Setosa</span>
+            <span class="prob-pct" id="pct-setosa" style="color:var(--green)">—</span>
+          </div>
+          <div class="bar-track"><div class="bar-fill green" id="bar-setosa"></div></div>
+        </div>
+
+        <div class="prob-row">
+          <div class="prob-row-header">
+            <span class="prob-name">Iris Versicolor</span>
+            <span class="prob-pct" id="pct-versicolor" style="color:var(--blue)">—</span>
+          </div>
+          <div class="bar-track"><div class="bar-fill blue" id="bar-versicolor"></div></div>
+        </div>
+
+        <div class="prob-row">
+          <div class="prob-row-header">
+            <span class="prob-name">Iris Virginica</span>
+            <span class="prob-pct" id="pct-virginica" style="color:var(--pink)">—</span>
+          </div>
+          <div class="bar-track"><div class="bar-fill pink" id="bar-virginica"></div></div>
+        </div>
+      </div>
+
+    </div>
+
+  </div><!-- /container -->
+
+  <!-- Footer -->
+  <footer>
+    <div class="footer-links">
+      <a href="/docs" target="_blank">API Dokümantasyonu</a>
+      <a href="/health" target="_blank">Sunucu Durumu</a>
+    </div>
+    <hr class="footer-divider" />
+    <p>Model Mimarisi: 4 → 10 → 10 → 3 &nbsp;·&nbsp; Aktivasyon: ReLU &nbsp;·&nbsp; Loss: CrossEntropy &nbsp;·&nbsp; Optimizer: Adam</p>
+    <p style="margin-top:.4rem">Copyright © 2025 Iris Classifier. PyTorch ile yapılmıştır.</p>
+  </footer>
+
+  <script>
+    const $ = id => document.getElementById(id);
+
+    function updateVal(id, v) {
+      $(id).textContent = parseFloat(v).toFixed(1) + ' cm';
+    }
+
+    const CLASS_COLORS = {
+      "Iris Setosa":     "var(--green)",
+      "Iris Versicolor": "var(--blue)",
+      "Iris Virginica":  "var(--pink)",
+    };
+
+    async function predict() {
+      const btn = $("predict-btn");
+      const errEl = $("error-msg");
+      errEl.style.display = "none";
+
+      btn.disabled = true;
+      btn.innerHTML = '<span class="spinner"></span> Hesaplanıyor…';
+
+      const body = {
+        sepal_length: parseFloat($("sepal_length").value),
+        sepal_width:  parseFloat($("sepal_width").value),
+        petal_length: parseFloat($("petal_length").value),
+        petal_width:  parseFloat($("petal_width").value),
+      };
+
+      try {
+        const res = await fetch("/predict", {
+          method:  "POST",
+          headers: { "Content-Type": "application/json" },
+          body:    JSON.stringify(body),
+        });
+        if (!res.ok) throw new Error((await res.json()).detail || "Sunucu hatası");
+        showResult(await res.json());
+      } catch (e) {
+        errEl.textContent = e.message;
+        errEl.style.display = "block";
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = "Tekrar Tahmin Et";
+      }
+    }
+
+    function showResult(data) {
+      const color = CLASS_COLORS[data.predicted_class] || "#1d1d1f";
+      $("result-name").textContent = data.predicted_class;
+      $("result-name").style.color = color;
+      $("result-conf").textContent  = data.confidence.toFixed(1) + "%";
+
+      const p = data.probabilities;
+      setBar("setosa",     p["Iris Setosa"]     ?? 0);
+      setBar("versicolor", p["Iris Versicolor"]  ?? 0);
+      setBar("virginica",  p["Iris Virginica"]   ?? 0);
+
+      $("result-panel").classList.add("visible");
+      $("result-panel").scrollIntoView({ behavior: "smooth", block: "nearest" });
+    }
+
+    function setBar(key, pct) {
+      $("pct-" + key).textContent = pct.toFixed(1) + "%";
+      requestAnimationFrame(() => { $("bar-" + key).style.width = pct + "%"; });
+    }
+
+    document.addEventListener("keydown", e => {
+      if (e.key === "Enter" && !$("predict-btn").disabled) predict();
+    });
+  </script>
+
+</body>
+</html>
